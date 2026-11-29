@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Criar nova senha · Papo de Adicto</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="logo.jpg">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; background: #050706; color: #f4f4ef; font-family: Inter, Arial, sans-serif; }
+    .tela { max-width: 440px; margin: 0 auto; padding: 40px 16px; }
+    img { width: 72px; border-radius: 10px; }
+    h1 { font-family: 'Barlow Condensed', Impact, sans-serif; font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 40px; margin: 20px 0 8px; }
+    p { color: #a8afa9; line-height: 1.6; }
+    label { display: block; font-weight: 600; margin: 18px 0 6px; }
+    input { width: 100%; box-sizing: border-box; padding: 14px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.18); background: #101411; color: #f4f4ef; font-size: 16px; }
+    button { width: 100%; margin-top: 22px; padding: 16px; border: 0; border-radius: 8px; background: #20f05b; color: #050706; font-weight: 800; font-size: 16px; text-transform: uppercase; cursor: pointer; }
+    button:disabled { opacity: .5; }
+    .msg { margin-top: 18px; padding: 12px 14px; border-radius: 8px; background: #0f2617; border: 1px solid rgba(32,240,91,.3); }
+    .erro { background: #2a1210; border-color: #ff5a4e; }
+    .escondido { display: none; }
+  </style>
+</head>
+<body>
+  <div class="tela">
+    <img src="logo.jpg" alt="Papo de Adicto">
+    <h1>Criar nova senha</h1>
+    <p id="explica">Confirmando o seu link...</p>
+    <form id="formulario" class="escondido">
+      <label for="senha">Nova senha (pelo menos 8 caracteres)</label>
+      <input id="senha" type="password" minlength="8" autocomplete="new-password" required>
+      <label for="senha2">Repita a nova senha</label>
+      <input id="senha2" type="password" minlength="8" autocomplete="new-password" required>
+      <button id="botao" type="submit">Salvar nova senha</button>
+    </form>
+    <div id="mensagem" class="msg escondido"></div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+  <script>
+    // Chave PÚBLICA do app (feita para ficar em páginas e apps). Nunca colocar a chave secreta aqui.
+    var cliente = supabase.createClient('https://sucfbhwlnmcjyhmjzfvm.supabase.co', 'sb_publishable_3hY9rU4l0z75k1TkGyxq-Q_XSr-hb1Y', {
+      auth: { detectSessionInUrl: true, persistSession: false }
+    });
+    var form = document.getElementById('formulario');
+    var explica = document.getElementById('explica');
+    var msg = document.getElementById('mensagem');
+    function mostrar(texto, erro) {
+      msg.textContent = texto;
+      msg.classList.remove('escondido');
+      msg.classList.toggle('erro', !!erro);
+    }
+    var liberado = false;
+    function liberar() {
+      if (liberado) return;
+      liberado = true;
+      explica.textContent = 'Digite sua nova senha. Depois é só voltar ao app e entrar com ela.';
+      form.classList.remove('escondido');
+    }
+    cliente.auth.onAuthStateChange(function (evento, sessao) {
+      if (sessao && (evento === 'PASSWORD_RECOVERY' || evento === 'SIGNED_IN' || evento === 'INITIAL_SESSION')) liberar();
+    });
+    setTimeout(function () {
+      cliente.auth.getSession().then(function (r) {
+        if (r.data.session) return liberar();
+        if (!liberado) {
+          explica.textContent = '';
+          mostrar('Este link expirou ou já foi usado. No app, toque em "Esqueci minha senha" e peça um novo.', true);
+        }
+      });
+    }, 2500);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var s1 = document.getElementById('senha').value, s2 = document.getElementById('senha2').value;
+      if (s1.length < 8) return mostrar('A senha precisa ter pelo menos 8 caracteres.', true);
+      if (s1 !== s2) return mostrar('As duas senhas não são iguais.', true);
+      document.getElementById('botao').disabled = true;
+      cliente.auth.updateUser({ password: s1 }).then(function (r) {
+        if (r.error) {
+          document.getElementById('botao').disabled = false;
+          return mostrar('Não foi possível salvar. Tente de novo ou peça um novo link no app.', true);
+        }
+        form.classList.add('escondido');
+        explica.textContent = '';
+        mostrar('Pronto! Sua senha foi trocada. Volte ao app Papo de Adicto e entre com a nova senha.');
+        cliente.auth.signOut();
+        history.replaceState(null, '', location.pathname);
+      });
+    });
+  </script>
+</body>
+</html>
